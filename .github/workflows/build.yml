@@ -1,0 +1,29 @@
+name: Build APK
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decompresser le zip le plus recent
+        run: |
+          Z=$(ls MacroAuto*.zip | sort -V | tail -1)
+          echo "Zip utilise : $Z"
+          unzip -q -o "$Z" -d src
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.7 }
+      - run: gradle assembleDebug -p src/MacroAuto
+      - name: Publier l'APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp src/MacroAuto/app/build/outputs/apk/debug/app-debug.apk MacroAuto.apk
+          gh release delete apk-latest --cleanup-tag -y || true
+          gh release create apk-latest MacroAuto.apk --latest --title "MacroAuto - dernier APK" --notes "APK compile automatiquement."
